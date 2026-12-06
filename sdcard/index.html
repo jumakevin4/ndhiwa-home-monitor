@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Utility Dashboard</title>
+<style>
+  :root{
+    --bg:#1B222C; --panel:#212A35; --panel-2:#2A3542; --border:#303C4B;
+    --text:#E9EEF4; --muted:#95A3B3; --faint:#5F6C7B;
+    --solar:#DFA345; --load:#7C94AE; --home:#55C17A; --water:#56A8DC;
+    --warn:#E8B64C; --bad:#E06456;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0; background:var(--bg)}
+  body{color:var(--text);
+       font:15px/1.5 "Avenir Next","Segoe UI Variable Text","Segoe UI",Roboto,system-ui,sans-serif;
+       -webkit-font-smoothing:antialiased; padding:18px clamp(12px,3.5vw,34px) 44px; min-height:100vh}
+  .tnum{font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1}
+  button{font:inherit}
+  :focus-visible{outline:2px solid var(--water); outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important; animation:none!important} }
+
+  header{max-width:1080px; margin:0 auto 14px; display:flex; align-items:baseline; gap:14px}
+  header h1{font-size:18px; font-weight:650; letter-spacing:.005em; margin:0}
+  .status{margin-left:auto; display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted)}
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--faint); align-self:center}
+  .dot.live{background:var(--home); box-shadow:0 0 7px var(--home)}
+  .dot.demo{background:var(--warn)}
+  .dot.off{background:var(--bad)}
+  .gear{appearance:none; background:none; border:none; color:var(--muted); cursor:pointer; padding:6px;
+        border-radius:8px; display:inline-flex; align-items:center; line-height:0; align-self:center}
+  .gear:hover{color:var(--text); background:var(--panel)}
+
+  /* ---- the board: one enclosure, bands divided by rules ---- */
+  .board{max-width:1080px; margin:0 auto; background:var(--panel); border:1px solid var(--border);
+         border-radius:14px; overflow:hidden}
+  .band{padding:16px 24px 18px; border-top:1px solid var(--border)}
+  .band:first-child{border-top:none}
+  .band > h2{margin:0 0 4px; font-size:14px; font-weight:600; color:var(--muted)}
+
+  .pair{display:grid; grid-template-columns:1fr 1fr; column-gap:24px}
+  .bh{margin:0 0 4px; font-size:14px; font-weight:600; color:var(--muted)}
+  .inst-row{display:flex; flex-direction:column; align-items:flex-start; gap:6px}
+  .mvals{display:flex; gap:22px}
+  .big{font-size:clamp(40px,5.2vw,58px); font-weight:700; letter-spacing:-.02em; line-height:1.05}
+  .flag{font-size:13px; font-weight:650; color:var(--bad); margin-left:10px}
+  .mv b{font-size:19px; font-weight:600; white-space:nowrap}
+  .mv b small{font-size:13px; font-weight:500; color:var(--muted)}
+           transition:width .6s ease, background .3s}
+
+  .band-head{display:flex; align-items:center; gap:12px; margin-bottom:4px}
+  .band-head h2{margin:0; font-size:14px; font-weight:600; color:var(--muted)}
+  .band-head .sp{margin-left:auto}
+  .ereads{margin-top:6px}
+  .ereads > div{white-space:nowrap}
+  .ereads b{font-size:clamp(40px,5.2vw,58px); font-weight:700; letter-spacing:-.02em; line-height:1.05}
+  .ereads b small{font-size:14px; font-weight:500; color:var(--muted)}
+  .ereads > div > span{display:block; font-size:13px; color:var(--faint); margin-top:3px}
+
+  .seg{display:inline-flex; background:var(--panel-2); border:1px solid var(--border); border-radius:9px; padding:3px}
+  .seg-btn{appearance:none; background:none; border:none; color:var(--muted); font-size:13px;
+           font-weight:550; padding:6px 13px; border-radius:6px; cursor:pointer}
+  .seg-btn:hover{color:var(--text)}
+  .seg-btn.on{background:var(--border); color:var(--text)}
+
+  /* ---- switches ---- */
+  .ctrl-list{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:12px}
+  @media (max-width:900px){ .ctrl-list{grid-template-columns:repeat(2,1fr)} }
+  .ctrl-tile{border:1px solid var(--border); border-radius:10px; background:var(--bg);
+             padding:14px 12px 16px; display:flex; flex-direction:column; align-items:center; gap:14px; position:relative}
+  .ctrl-tile .cname{font-size:15px; font-weight:600; text-align:center; padding:0 20px}
+  .ctrl-tile .warn{display:block; font-size:11px; color:var(--warn); margin-top:3px; font-weight:500}
+  .bigtoggle{appearance:none; border:1px solid var(--border); cursor:pointer; width:118px; height:56px;
+             border-radius:999px; background:var(--panel-2); position:relative; transition:background .2s}
+  .bigtoggle .knob{position:absolute; top:5px; left:5px; width:46px; height:46px; border-radius:50%;
+                   background:#CBD6E1; transition:left .2s, background .2s}
+  .bigtoggle .tlabel{position:absolute; top:50%; transform:translateY(-50%); right:17px;
+                     font-size:14px; font-weight:650; color:var(--faint); transition:color .2s}
+  .bigtoggle.on .tlabel{left:19px; right:auto; color:#fff}
+  .bigtoggle.on{background:var(--home); border-color:var(--home)}
+  .bigtoggle.on .knob{left:66px; background:#fff}
+  .tile-timer{position:absolute; top:8px; right:8px; appearance:none; background:none; border:none;
+              color:var(--faint); cursor:pointer; font-size:18px; padding:6px; border-radius:7px; line-height:1}
+  .tile-timer:hover{color:var(--text); background:var(--panel-2)}
+  .tile-timer.armed{color:var(--warn)}
+  .sched-badge{font-size:12px; color:var(--muted); margin-top:-4px; text-align:center}
+  .ctrl-note{font-size:12px; color:var(--faint); margin-top:16px; line-height:1.5}
+  .empty{color:var(--faint); font-size:13px; padding:30px 0; text-align:center}
+
+  /* ---- modals ---- */
+  .modal{position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
+         background:rgba(10,14,19,.7); backdrop-filter:blur(3px); padding:20px}
+  .modal[hidden]{display:none}
+  .modal-card{width:100%; max-width:420px; background:var(--panel); border:1px solid var(--border);
+              border-radius:14px; padding:22px 22px 18px; box-shadow:0 24px 60px -20px rgba(0,0,0,.8);
+              max-height:86vh; overflow-y:auto}
+  .modal-card h2{margin:0 0 16px; font-size:17px; font-weight:600}
+  .field{margin-bottom:14px}
+  .field label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+  .field label small{color:var(--faint)}
+  .field input{width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border);
+               border-radius:9px; padding:10px 12px; font:inherit; font-size:15px}
+  .field input:focus{outline:none; border-color:var(--water)}
+  .field .hint{font-size:12px; color:var(--faint); margin-top:5px}
+  .hint{font-size:12px; color:var(--faint)}
+  .sep{font-size:13px; color:var(--muted); font-weight:600;
+       margin:18px 0 12px; padding-top:14px; border-top:1px solid var(--border)}
+  .modal-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:18px}
+  .btn{appearance:none; border:1px solid var(--border); border-radius:9px; padding:9px 16px;
+       font-size:14px; font-weight:550; cursor:pointer; background:none; color:var(--text)}
+  .btn.ghost{color:var(--muted)}
+  .btn.ghost:hover{color:var(--text); background:var(--panel-2)}
+  .btn.primary{background:var(--water); border-color:var(--water); color:#0D1620}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .save-note{margin-top:12px; font-size:13px; color:var(--home); text-align:right}
+  .diag{font-size:12.5px; color:var(--muted); line-height:1.8; background:var(--bg);
+        border:1px solid var(--border); border-radius:9px; padding:10px 14px}
+  .qrow{display:flex; gap:10px}
+  .qrow .qbtn{flex:1}
+  .trow{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .trow input[type=time]{width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border);
+        border-radius:9px; padding:10px 12px; font:inherit; font-size:15px; color-scheme:dark}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Utility Dashboard</h1>
+    <div class="status">
+      <span class="dot" id="linkDot"></span><span id="linkWord">connecting</span>
+      <button class="gear" id="gearBtn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Settings overlay -->
+  <div class="modal" id="settingsModal" hidden>
+    <div class="modal-card">
+      <h2>Settings</h2>
+      <div class="field">
+        <label>Battery capacity <small>kWh</small></label>
+        <input type="number" id="setBatt" step="0.01" min="0" inputmode="decimal">
+        <div class="hint">Usable pack capacity — drives the battery gauge's "remaining kWh".</div>
+      </div>
+      <div class="sep">Water tank</div>
+      <div class="field">
+        <label>Tank capacity <small>L</small></label>
+        <input type="number" id="setCap" step="1" min="1" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label>Full water height <small>mm</small></label>
+        <input type="number" id="setHeight" step="1" min="1" inputmode="numeric">
+        <div class="hint">Height of the water column at 100% full.</div>
+      </div>
+      <div class="field">
+        <label>Sensor offset <small>mm</small></label>
+        <input type="number" id="setOffset" step="1" min="0" inputmode="numeric">
+        <div class="hint">Distance from the sensor face down to the full water line.</div>
+      </div>
+      <div class="field">
+        <label>Low-water warning <small>%</small></label>
+        <input type="number" id="setWaterLow" step="1" min="0" max="90" inputmode="numeric">
+        <div class="hint">Gauge turns red and the Water tab warns below this level.</div>
+      </div>
+      <div class="sep">Devices</div>
+      <div class="field"><label>Relay 1 name</label><input type="text" id="setName1" maxlength="24"></div>
+      <div class="field"><label>Relay 2 name</label><input type="text" id="setName2" maxlength="24"></div>
+      <div class="field"><label>Relay 3 name</label><input type="text" id="setName3" maxlength="24"></div>
+      <div class="field"><label>Relay 4 name</label><input type="text" id="setName4" maxlength="24"></div>
+      <div class="field">
+        <label>Heater auto-off <small>minutes, 0 = disabled</small></label>
+        <input type="number" id="setHeaterOff" step="1" min="0" max="1440" inputmode="numeric">
+        <div class="hint">Relay 3 switches itself off this long after being turned on.</div>
+      </div>
+      <div class="sep">Access</div>
+      <div class="field">
+        <label>API token <small>only if set in firmware</small></label>
+        <input type="password" id="setToken" autocomplete="off">
+        <div class="hint">Stored only in this browser; sent with control/settings changes.</div>
+      </div>
+      <div class="sep">Device status</div>
+      <div class="diag" id="diagBox">—</div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="setCancel">Cancel</button>
+        <button class="btn primary" id="setSave">Save</button>
+      </div>
+      <div class="save-note" id="setNote" hidden></div>
+    </div>
+  </div>
+
+  <main class="board">
+    <div class="band">
+      <div class="pair">
+        <div>
+          <h2 class="bh">Battery</h2>
+          <div class="inst-row tnum">
+            <div class="big"><span id="battPct">––</span></div>
+            <div class="mvals">
+              <div class="mv"><b><span id="mBattV">––</span> <small>V</small></b></div>
+              <div class="mv"><b><span id="mBattK">––</span> <small>kWh</small></b></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h2 class="bh">Water</h2>
+          <div class="inst-row tnum">
+            <div class="big"><span id="waterPct">––</span><span class="flag" id="waterLow" hidden>low</span></div>
+            <div class="mvals">
+              <div class="mv"><b><span id="mWaterL">––</span> <small>L</small></b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="band">
+      <div class="band-head"><h2>Energy today</h2></div>
+      <div class="pair ereads tnum">
+        <div><b style="color:var(--solar)"><span id="eGen">––</span> <small>kWh</small></b><span>generated</span></div>
+        <div><b style="color:var(--load)"><span id="eCons">––</span> <small>kWh</small></b><span>consumed</span></div>
+      </div>
+    </div>
+    <div class="band">
+      <div class="band-head"><h2>Switches</h2></div>
+      <div id="controlList" class="ctrl-list"></div>
+    </div>
+  </main>
+
+
+
+
+
+
+  <!-- Per-device automation overlay -->
+  <div class="modal" id="timerModal" hidden>
+    <div class="modal-card">
+      <h2 id="timerTitle">Automation</h2>
+      <div class="sep" style="margin-top:0">Countdown — on, then auto-off</div>
+      <div class="qrow">
+        <button class="btn ghost qbtn" data-min="30">30 min</button>
+        <button class="btn ghost qbtn" data-min="60">1 h</button>
+        <button class="btn ghost qbtn" data-min="120">2 h</button>
+      </div>
+      <div class="field" style="margin-top:12px">
+        <label>Custom <small>minutes</small></label>
+        <div style="display:flex; gap:10px">
+          <input type="number" id="tmCustom" min="1" max="1440" step="1" inputmode="numeric" placeholder="e.g. 45" style="flex:1">
+          <button class="btn primary" id="tmStart">Start</button>
+        </div>
+      </div>
+      <button class="btn ghost" id="tmCancelCd" style="width:100%; margin-top:4px" hidden>Cancel running countdown</button>
+      <div class="sep">Automation rule</div>
+      <div class="seg" id="tmMode" style="display:flex; width:100%; margin-bottom:14px">
+        <button class="seg-btn on" data-m="0" style="flex:1">Manual</button>
+        <button class="seg-btn" data-m="1" style="flex:1">Time</button>
+        <button class="seg-btn" data-m="2" style="flex:1">Battery</button>
+        <button class="seg-btn" data-m="3" style="flex:1">Both</button>
+      </div>
+      <div id="tmTimeFields">
+        <div class="trow">
+          <div class="field"><label>ON at</label><input type="time" id="tmOn" value="18:30"></div>
+          <div class="field"><label>OFF at</label><input type="time" id="tmOff" value="06:00"></div>
+        </div>
+        <div class="hint" style="margin-top:-6px">Overnight spans are fine (e.g. 18:30 → 06:00). Repeats daily.</div>
+      </div>
+      <div id="tmBattFields">
+        <div class="trow">
+          <div class="field"><label>ON at/above <small>% battery</small></label><input type="number" id="tmSocOn" min="1" max="100" step="1" inputmode="numeric" value="80"></div>
+          <div class="field"><label>OFF at/below <small>% battery</small></label><input type="number" id="tmSocOff" min="0" max="99" step="1" inputmode="numeric" value="50"></div>
+        </div>
+        <div class="hint" style="margin-top:-6px">Battery rules override manual switching (re-checked every 10 s). Needs the inverter online.</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="tmClose">Close</button>
+        <button class="btn primary" id="tmSaveSched">Save rule</button>
+      </div>
+      <div class="save-note" id="tmNote" hidden></div>
+    </div>
+  </div>
+
+<script>
+const css = getComputedStyle(document.documentElement);
+const C = n => css.getPropertyValue(n).trim();
+const SOLAR=C("--solar"), LOAD=C("--load");
+
+// device settings (fetched from the ESP; editable via the gear menu). Defaults are
+// fallbacks for offline preview only — the device's stored values win.
+let settings = { battery_capacity_kwh:5.12, tank_capacity_l:5000, tank_full_height_mm:1800, tank_sensor_offset_mm:200,
+                 water_low_pct:20, heater_autooff_min:0,
+                 relay_names:["Pressure Pump","Security Lights","Water Heater","Spare"] };
+let controls = null;   // live relay states from the device (array of {ch,name,on})
+let demoRelays = [{ch:1,name:"Pressure Pump",on:false},{ch:2,name:"Security Lights",on:true},
+                  {ch:3,name:"Water Heater",on:false},{ch:4,name:"Spare",on:false}];
+const battCap = ()=> +(latest?.battery_capacity_kwh ?? settings.battery_capacity_kwh ?? 5.12);
+const tankCap = ()=> +(latest?.water_capacity_l ?? settings.tank_capacity_l ?? 5000);
+
+const $ = id => document.getElementById(id);
+const fmt = (v,d=0)=> (v==null||isNaN(v))?"––":Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const kW  = w => (w==null||isNaN(w)) ? "– kW" : (Math.abs(w)<1000 ? Math.round(w)+" W" : (w/1000).toFixed(1)+" kW");
+
+let latest=null, mode="connecting", lastUpdate=0;
+
+// ---------------- data ------------------------------------------------------
+async function fetchLive(){
+  try{
+    const r=await fetch("/api/live",{cache:"no-store"}); if(!r.ok) throw 0;
+    const d=await r.json(); setMode(d.online?"live":"off"); apply(d);
+  }catch(e){ setMode("demo"); apply(demo()); }
+}
+function connectWS(){
+  try{
+    const ws=new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage=ev=>{ try{const d=JSON.parse(ev.data); lastWsMsg=Date.now();
+      setMode(d.online?"live":"off"); apply(d);}catch(_){} };
+    ws.onclose=()=>setTimeout(connectWS,4000);
+  }catch(e){}
+}
+function setMode(m){
+  mode=m;
+  const d=$("linkDot"), w=$("linkWord");
+  if(!d) return;
+  d.className = "dot " + (m==="live"?"live": m==="demo"?"demo":"off");
+  w.textContent = m==="live" ? "live" : m==="demo" ? "preview" : "offline";
+}
+function apply(d){
+  latest=d; lastUpdate=Date.now();
+  updatePanels();
+  if(Array.isArray(d.relays)){ controls=d.relays; renderControls(); }
+}
+const clamp=v=>Math.max(0,Math.min(100,v));
+
+function updatePanels(){
+  const d=latest||{};
+  // battery instrument
+  const soc=d.soc, v=d.batt_voltage;
+  $("mBattV").textContent = v!=null ? (+v).toFixed(1) : "––";
+  $("mBattK").textContent = soc!=null ? (battCap()*clamp(soc)/100).toFixed(1) : "––";
+  const bl=$("battPct");
+  if(soc!=null){
+    const col = soc<=20?"#E06456":soc<=45?"#E8B64C":"#55C17A";
+    bl.textContent=Math.round(soc)+"%"; bl.style.color=col;
+  } else { bl.textContent="––"; bl.style.color=""; }
+  // water instrument
+  const p=d.water_pct, low=+(d.water_low_pct ?? settings.water_low_pct ?? 20);
+  $("mWaterL").textContent = d.water_litres!=null ? fmt(Math.round(d.water_litres)) : "––";
+  const wl=$("waterPct"), wf=$("waterLow");
+  if(p!=null){
+    const col = p<=low?"#E06456":p<=low+15?"#E8B64C":C("--water");
+    wl.textContent=Math.round(p)+"%"; wl.style.color=col;
+    wf.hidden = !(p<=low);
+  } else { wl.textContent="––"; wl.style.color=""; wf.hidden=true; }
+}
+
+// ---------------- view switching -------------------------------------------
+
+// ================= shared chart helpers =====================================
+function parseCSV(txt){
+  const lines=txt.trim().split("\n"); if(lines.length<2) return [];
+  const head=lines[0].split(","), rows=[];
+  for(let i=1;i<lines.length;i++){ const p=lines[i].split(","), o={}; head.forEach((h,j)=>o[h]=parseFloat(p[j])); rows.push(o); }
+  return rows;
+}
+
+// ----- shared range helpers -------------------------------------------------
+const dayRowsCache={};
+async function availableDays(){
+  try{ return (await (await fetch("/api/days",{cache:"no-store"})).json())
+        .map(f=>f.replace(".csv","")).filter(d=>/^\d{8}$/.test(d)).sort(); }
+  catch(e){ return []; }
+}
+
+// ================= MAIN: energy-today datapoints ============================
+async function freshDayRows(date){
+  const r=await fetch(`/api/history?date=${date}`,{cache:"no-store"}); if(!r.ok) throw 0;
+  return parseCSV(await r.text());
+}
+async function loadEnergyToday(){
+  let gen=null, cons=null;
+  try{
+    const days=await availableDays(); if(!days.length) throw 0;
+    const rows=await freshDayRows(days[days.length-1]); if(rows.length<2) throw 0;
+    gen=0; cons=0;
+    for(let i=1;i<rows.length;i++){ const dt=rows[i].epoch-rows[i-1].epoch; if(dt<=0||dt>3600)continue;
+      gen += (rows[i].pv_power+rows[i-1].pv_power)/2*dt/3.6e6;
+      cons+= (rows[i].load_power+rows[i-1].load_power)/2*dt/3.6e6; }
+  }catch(e){
+    if(mode==="demo"){ const dm=demoEnergyHourly();
+      gen=dm.gen.reduce((a,b)=>a+b,0); cons=dm.cons.reduce((a,b)=>a+b,0); }
+  }
+  $("eGen").textContent  = gen ==null ? "––" : gen.toFixed(1);
+  $("eCons").textContent = cons==null ? "––" : cons.toFixed(1);
+}
+
+// ================= 6. CONTROLS ==============================================
+const mm2t = m => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const t2mm = t => { const [h,m]=(t||"0:0").split(":").map(Number); return (h*60+m)||0; };
+function renderControls(){
+  const list=$("controlList"); if(!list) return;
+  const data = controls || demoRelays;
+  list.innerHTML="";
+  data.forEach(r=>{
+    const tile=document.createElement("div"); tile.className="ctrl-tile";
+    const tbtn=document.createElement("button"); tbtn.className="tile-timer"+(r.mode?" armed":"");
+    tbtn.title="Timer & automation"; tbtn.textContent="⏱"; tbtn.onclick=()=>openTimer(r.ch);
+    const name=document.createElement("div"); name.className="cname"; name.textContent=r.name;
+    const sw=document.createElement("button"); sw.className="bigtoggle"+(r.on?" on":"");
+    sw.setAttribute("role","switch"); sw.setAttribute("aria-checked",!!r.on);
+    sw.innerHTML='<span class="tlabel">'+(r.on?"On":"Off")+'</span><span class="knob"></span>';
+    sw.onclick=()=>toggleRelay(r.ch, !r.on);
+    tile.append(tbtn, name, sw);
+    const parts=[];
+    if(r.on && r.off_in_s) parts.push("off in "+fmtDur(r.off_in_s));
+    if(r.mode & 1) parts.push("⏱ "+mm2t(r.sch_on)+" – "+mm2t(r.sch_off));
+    if(r.mode & 2) parts.push("🔋 ≥"+r.soc_on+"% on · ≤"+r.soc_off+"% off");
+    if(parts.length){ const b=document.createElement("div"); b.className="sched-badge";
+      b.textContent=parts.join("  ·  "); tile.appendChild(b); }
+    list.appendChild(tile);
+  });
+}
+const fmtDur=s=> s>=3600 ? Math.floor(s/3600)+"h "+Math.round(s%3600/60)+"m"
+              : s>=60   ? Math.round(s/60)+"m" : s+"s";
+
+// ---- per-device automation panel ----
+let timerCh = 0, tmMode = 0;
+function timerRelay(){ return (controls||demoRelays).find(x=>x.ch===timerCh); }
+function tmSetMode(m){
+  tmMode = m;
+  document.querySelectorAll("#tmMode .seg-btn").forEach(b=>b.classList.toggle("on", +b.dataset.m===m));
+  $("tmTimeFields").style.display = (m & 1) ? "" : "none";
+  $("tmBattFields").style.display = (m & 2) ? "" : "none";
+}
+function openTimer(ch){
+  timerCh = ch; const r = timerRelay(); if(!r) return;
+  $("timerTitle").textContent = r.name + " — automation";
+  tmSetMode(r.mode||0);
+  if(r.sch_on!=null){ $("tmOn").value = mm2t(r.sch_on); $("tmOff").value = mm2t(r.sch_off); }
+  if(r.soc_on!=null){ $("tmSocOn").value = r.soc_on; $("tmSocOff").value = r.soc_off; }
+  $("tmCancelCd").hidden = !(r.on && r.off_in_s);
+  $("tmNote").hidden = true; $("tmCustom").value = "";
+  $("timerModal").hidden = false;
+}
+function closeTimer(){ $("timerModal").hidden = true; }
+async function startCountdown(min){
+  min = Math.max(1, Math.min(1440, Math.round(min||0))); if(!min) return;
+  let ok=false;
+  try{ const r=await fetch("/api/control",{method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({ch:timerCh, on:1, for_min:min, token:getToken()})}); ok=r.ok; }catch(e){}
+  const rl=timerRelay(); if(rl){ rl.on=true; rl.off_in_s=min*60; }   // optimistic/demo
+  renderControls(); if(ok) fetchLive();
+  closeTimer();
+}
+async function saveRule(){
+  const onM=t2mm($("tmOn").value), offM=t2mm($("tmOff").value);
+  const sOn=+$("tmSocOn").value||0, sOff=+$("tmSocOff").value||0;
+  const n=$("tmNote");
+  if((tmMode & 1) && onM===offM){ n.hidden=false; n.textContent="ON and OFF times must differ."; n.style.color="#F87171"; return; }
+  if((tmMode & 2) && sOn<=sOff){ n.hidden=false; n.textContent="ON threshold must be above OFF threshold."; n.style.color="#F87171"; return; }
+  let ok=false, denied=false;
+  try{ const r=await fetch("/api/auto",{method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({ch:timerCh, mode:tmMode, on_min:onM, off_min:offM,
+                                  soc_on:sOn||80, soc_off:sOff, token:getToken()})});
+       ok=r.ok; denied=(r.status===401); }catch(e){}
+  const rl=timerRelay();
+  if(rl){ rl.mode=tmMode||undefined;
+    if(tmMode & 1){ rl.sch_on=onM; rl.sch_off=offM; } else { delete rl.sch_on; delete rl.sch_off; }
+    if(tmMode & 2){ rl.soc_on=sOn; rl.soc_off=sOff; } else { delete rl.soc_on; delete rl.soc_off; } }
+  n.hidden=false;
+  n.textContent = ok ? "Rule saved to device." : denied ? "Rejected: wrong API token." : "Saved locally (device unreachable).";
+  n.style.color = ok ? "var(--home)" : denied ? "#F87171" : "var(--solar)";
+  renderControls(); if(ok) fetchLive();
+  if(!denied) setTimeout(closeTimer, 700);
+}
+async function cancelCountdown(){
+  await toggleRelay(timerCh, false);   // switching OFF clears the countdown in firmware
+  closeTimer();
+}
+$("tmClose").onclick=closeTimer;
+$("tmStart").onclick=()=>startCountdown(+$("tmCustom").value);
+$("tmSaveSched").onclick=saveRule;
+$("tmCancelCd").onclick=cancelCountdown;
+document.querySelectorAll("#tmMode .seg-btn").forEach(b=>b.onclick=()=>tmSetMode(+b.dataset.m));
+document.querySelectorAll("#timerModal .qbtn").forEach(b=>b.onclick=()=>startCountdown(+b.dataset.min));
+$("timerModal").addEventListener("click", e=>{ if(e.target===$("timerModal")) closeTimer(); });
+async function toggleRelay(ch, on){
+  let ok=false, denied=false;
+  try{ const r=await fetch("/api/control",{method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({ch, on:on?1:0, token:getToken()})});
+       ok=r.ok; denied=(r.status===401); }catch(e){}
+  if(denied){ alert("Control rejected: set the correct API token in Settings."); return; }
+  const arr = controls || demoRelays; const c=arr.find(x=>x.ch===ch); if(c) c.on=on;  // optimistic
+  if(!ok){ const dm=demoRelays.find(x=>x.ch===ch); if(dm) dm.on=on; }                  // offline fallback
+  renderControls();
+  if(ok) fetchLive();                                                                  // confirm from device
+}
+
+
+async function fetchSettings(){
+  try{ const r=await fetch("/api/settings",{cache:"no-store"}); if(r.ok){ const s=await r.json();
+    settings={ battery_capacity_kwh:+s.battery_capacity_kwh, tank_capacity_l:+s.tank_capacity_l,
+               tank_full_height_mm:+s.tank_full_height_mm, tank_sensor_offset_mm:+s.tank_sensor_offset_mm,
+               water_low_pct:+(s.water_low_pct??20), heater_autooff_min:+(s.heater_autooff_min??0),
+               relay_names:Array.isArray(s.relay_names)?s.relay_names:settings.relay_names }; } }
+  catch(e){ /* offline: keep defaults */ }
+}
+const getToken=()=>{ try{ return localStorage.getItem("hrm_token")||""; }catch(e){ return ""; } };
+function renderDiag(){
+  const dg=latest?.diag, el=$("diagBox"); if(!el) return;
+  if(!dg){ el.textContent="— (no live connection)"; return; }
+  const up=dg.uptime_s||0, d=Math.floor(up/86400), h=Math.floor(up%86400/3600), m=Math.floor(up%3600/60);
+  el.innerHTML =
+    `Firmware v${dg.fw||"?"} · IP ${dg.ip||"—"}<br>`+
+    `Wi-Fi ${dg.rssi? dg.rssi+" dBm":"—"} · SD ${dg.sd_ok?"OK":"FAILED"}<br>`+
+    `Uptime ${d?d+"d ":""}${h}h ${m}m · Free heap ${dg.heap?Math.round(dg.heap/1024)+" kB":"—"}`;
+}
+function openSettings(){
+  $("setBatt").value      = settings.battery_capacity_kwh;
+  $("setCap").value       = settings.tank_capacity_l;
+  $("setHeight").value    = settings.tank_full_height_mm;
+  $("setOffset").value    = settings.tank_sensor_offset_mm;
+  $("setWaterLow").value  = settings.water_low_pct;
+  $("setHeaterOff").value = settings.heater_autooff_min;
+  for(let i=0;i<4;i++) $("setName"+(i+1)).value = settings.relay_names[i]||"";
+  $("setToken").value     = getToken();
+  renderDiag();
+  $("setNote").hidden  = true;
+  $("settingsModal").hidden = false;
+}
+function closeSettings(){ $("settingsModal").hidden = true; }
+async function saveSettings(){
+  try{ localStorage.setItem("hrm_token", $("setToken").value||""); }catch(e){}
+  settings = { battery_capacity_kwh:+$("setBatt").value||0, tank_capacity_l:+$("setCap").value||1,
+               tank_full_height_mm:+$("setHeight").value||1, tank_sensor_offset_mm:+$("setOffset").value||0,
+               water_low_pct:+$("setWaterLow").value||0, heater_autooff_min:+$("setHeaterOff").value||0,
+               relay_names:[1,2,3,4].map(i=>($("setName"+i).value||"").trim()||settings.relay_names[i-1]) };
+  const body = new URLSearchParams({
+    battery_capacity_kwh: settings.battery_capacity_kwh, tank_capacity_l: settings.tank_capacity_l,
+    tank_full_height_mm: settings.tank_full_height_mm, tank_sensor_offset_mm: settings.tank_sensor_offset_mm,
+    water_low_pct: settings.water_low_pct, heater_autooff_min: settings.heater_autooff_min,
+    relay_name_1: settings.relay_names[0], relay_name_2: settings.relay_names[1],
+    relay_name_3: settings.relay_names[2], relay_name_4: settings.relay_names[3],
+    token: getToken() });
+  let ok=false, denied=false;
+  try{ const r=await fetch("/api/settings",{method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
+       ok=r.ok; denied=(r.status===401); }catch(e){}
+  const note=$("setNote"); note.hidden=false;
+  note.textContent = ok ? "Saved to device."
+                   : denied ? "Rejected: wrong API token." : "Saved locally (device unreachable).";
+  note.style.color = ok ? "var(--home)" : denied ? "#F87171" : "var(--solar)";
+  updatePanels(); renderControls();
+  fetchLive();                                  // device recomputes water with the new tank values
+  if(!denied) setTimeout(closeSettings, 700);
+}
+$("gearBtn").onclick=openSettings;
+$("setCancel").onclick=closeSettings;
+$("setSave").onclick=saveSettings;
+$("settingsModal").addEventListener("click", e=>{ if(e.target===$("settingsModal")) closeSettings(); });
+
+// ================= demo data (preview off-device) ===========================
+function demo(){
+  const h=new Date().getHours()+new Date().getMinutes()/60, sun=Math.max(0,Math.sin((h-6)/12*Math.PI));
+  const pv=Math.round(sun*4200+Math.random()*100), load=Math.round(750+Math.random()*900);
+  const bp= load>pv ? Math.round(load-pv) : -Math.round((pv-load)*0.7);
+  const wpct = Math.max(12, Math.min(98, (h<13? 90-h*4 : 96-(h-13)*4))) + (Math.random()*1.5-0.75);
+  const cap=settings.tank_capacity_l;
+  return {online:true, pv_state:"Working", soc:Math.round(40+sun*55),
+    pv_power:pv, pv_voltage:sun?320:0, pv_current:sun?pv/330:0,
+    batt_power:bp, batt_voltage:51.4+sun*1.5, load_power:load, inv_power:load,
+    grid_power: (pv-load<-200)?Math.round((load-pv)*0.4):-Math.round(Math.max(0,pv-load-500)*0.2),
+    grid_voltage:236, inv_voltage:230, battery_capacity_kwh:settings.battery_capacity_kwh,
+    relays:demoRelays.map((r,i)=>({...r, name:settings.relay_names[i]||r.name})),
+    water_low_pct:settings.water_low_pct,
+    diag:{fw:"demo", rssi:-58, ip:"192.168.1.50", heap:180000, uptime_s:8130, sd_ok:true},
+    water_pct:+wpct.toFixed(1), water_litres:Math.round(wpct/100*cap), water_capacity_l:cap,
+    water_dist_mm:Math.round(settings.tank_sensor_offset_mm+(1-wpct/100)*settings.tank_full_height_mm)};
+}
+function demoSeries(){ const out=[], now=Math.floor(Date.now()/1000), cap=settings.tank_capacity_l;
+  for(let i=0;i<288;i++){ const t=now-(288-i)*300, dd=new Date(t*1000), h=dd.getHours()+dd.getMinutes()/60,
+    sun=Math.max(0,Math.sin((h-6)/12*Math.PI)), pv=Math.round(sun*4200),
+    load=Math.round(700+Math.random()*600+((h>18||h<7)?700:0)),
+    wpct=Math.max(12,Math.min(98,(h<13? 90-h*4 : 96-(h-13)*4)));   // drains, refill step ~13:00
+    out.push({epoch:t, pv_power:pv, load_power:load, batt_power:Math.round((pv-load)* (pv>load?-0.6:1)),
+      grid_power:Math.round((load-pv)*0.3), soc:Math.round(40+sun*55), batt_voltage:+(50.5+sun*2.4).toFixed(1),
+      water_pct:+wpct.toFixed(1), water_litres:Math.round(wpct/100*cap)}); }
+  return out;
+}
+function demoEnergyHourly(){ const labels=[],gen=[],cons=[];
+  for(let h=0;h<24;h++){ const sun=Math.max(0,Math.sin((h-6)/12*Math.PI));
+    labels.push(String(h).padStart(2,"0"));
+    gen.push(+(sun*3.5*(0.85+Math.random()*0.3)).toFixed(2));
+    cons.push(+((0.6+Math.random()*0.5+((h>18||h<7)?0.7:0))).toFixed(2)); }
+  return {labels,gen,cons};
+}
+
+// ================= boot =====================================================
+fetchSettings();
+let lastWsMsg=0;
+fetchLive(); connectWS();
+// WebSocket is the primary live feed; HTTP-poll only when it's been silent >7s
+setInterval(()=>{ if(Date.now()-lastWsMsg>7000) fetchLive(); }, 3000);
+updatePanels(); loadEnergyToday();
+setInterval(loadEnergyToday, 600000);
+</script>
+</body>
+</html>
