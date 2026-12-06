@@ -3,6 +3,10 @@
 ESP32-based home resource monitor. Fully local: web dashboard served off an SD card,
 monitors a MUST PV18-3024 VPM solar inverter (Modbus RTU) + water tanks, controls 4 relays.
 Owner: Juma. Device hostname: `must.local` (currently 192.168.1.7).
+Public repo (canonical source): https://github.com/jumakevin4/ndhiwa-home-monitor — published 2026-12-06,
+sanitized: committed config.h holds placeholders; real Wi-Fi/OTA values live only in local working
+copies and are never committed. Older `~/must-monitor` folders on Juma's Macs are stale — clone this
+repo instead, and push every accepted change so it stays canonical.
 
 ## Layout
 - `src/main.cpp` — all firmware (ESPAsyncWebServer, WS push, automation, OTA, portal)
@@ -46,6 +50,8 @@ Owner: Juma. Device hostname: `must.local` (currently 192.168.1.7).
 - After editing sdcard/index.html always push via /api/upload — the SD card is never removed.
 - Classic past failure: stale local file flashed/uploaded (old config.h, old index.html).
   Grep the local file for the expected change before deploying.
+- Work from a clone of the GitHub repo, commit changes, and push — the repo is the single
+  source of truth; never publish real credentials in it.
 
 ## Open items
 1. **Inverter link is DOWN** (`online:false`). Blue MAX485 module's driver is dead even at 5 V
